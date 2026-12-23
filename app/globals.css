@@ -25,3 +25,65 @@ dialog{padding:0;border:0;border-radius:22px;background:white;color:inherit;box-
 .spin{animation:turn 1s linear infinite}
 @keyframes turn{to{transform:rotate(360deg)}}
 @media(max-width:740px){.entry{padding:18px}.welcome{max-width:450px;grid-template-columns:1fr}.landscape{padding:24px;min-height:238px;background-size:auto 44%}.landscape h1{margin-top:24px;font-size:1.85rem}.access{padding:28px 24px;gap:14px}.access h2{font-size:1.5rem}.access p{font-size:.96rem}}
+
+/* Step timers */
+.goal-shell{display:flex;flex-direction:column;transition:border-color .18s,box-shadow .18s}
+.goal-shell:hover{border-color:#c4b5cf;box-shadow:0 7px 19px #4529400e}
+.goal-shell>.gcard{width:100%;flex:1;border-radius:inherit}
+.goal-shell>.gcard:hover{transform:none;box-shadow:none}
+.card-clock,.current-clock{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.card-clock{border-top:1px solid var(--line);padding:11px 20px;min-width:0}
+.card-clock .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clock-button,.segments button,.presets button{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:650;line-height:1.25;color:var(--brown);border-radius:11px;font-size:.9rem;min-height:38px;padding:7px 11px}
+.clock-button{background:#f6f2ef;flex:none;white-space:nowrap}
+.clock-button.mini{padding:7px;min-width:37px}
+.clock-button.timed,.presets button[aria-pressed=true]{background:var(--lav);color:#523d66}
+.clock-button:hover,.presets button:hover{box-shadow:inset 0 0 0 1px #c4b5cf}
+.clock-button time,.current-clock time{font-variant-numeric:tabular-nums}
+.steps,.step{min-width:0}
+.step input{flex:1}
+.timer-target{padding:16px 25px 0;overflow-wrap:anywhere}
+.timer-target .small{margin-bottom:9px}
+.timer-form .dialogbody{gap:14px;padding-top:16px;padding-bottom:16px}
+.timer-form .two,.segments,.presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.timer-form label{min-width:0}
+.timer-form textarea{resize:vertical}
+.current-clock{padding:11px 14px;border-radius:12px;background:#f5f1fb;flex-wrap:wrap}
+.current-clock .flex{color:#523d66;font-weight:700}
+.segments{gap:4px;border-radius:14px;padding:4px;background:#f5f3f6}
+.segments button{color:#6a5d68}
+.segments button[aria-pressed=true]{color:#503c62;background:var(--lav);box-shadow:0 1px 3px #39293418}
+.segments button:hover{color:#33203e}
+.presets{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:9px}
+.presets button{min-height:34px;border:1px solid var(--line);padding:5px 3px;font-size:.84rem}
+.voice-choices .spread{margin-bottom:5px}
+.voice-choices .textbtn{gap:5px}
+.alarm-rail{display:grid;gap:12px;min-width:0}
+.alarm-row{display:flex;align-items:flex-start;gap:14px;background:#f1ebf9;border:1px solid #d8cee7;border-radius:18px;padding:18px 20px}
+.alarm-icon{background:var(--lav);color:#59406a;padding:10px;border-radius:13px;display:flex}
+.alarm-text{flex:1;min-width:0;overflow-wrap:anywhere}
+.alarm-text b{color:#503c62}
+.alarm-text small{display:block}
+.alarm-text p{margin-top:6px;white-space:pre-wrap}
+.alarm-actions .outlined{min-height:38px;padding:8px 13px}
+@media(max-width:700px){
+ .timer-target{padding:13px 18px 0}
+ .timer-form .dialogbody{gap:12px}
+ .timer-form .dialogfoot{gap:5px}
+ .card-clock{padding:10px 17px}
+ .alarm-row{display:grid;grid-template-columns:auto minmax(0,1fr);padding:14px;gap:10px}
+ .alarm-actions{grid-column:2;justify-content:space-between}
+ .segments button{padding:6px 3px;font-size:.85rem}
+ .clock-button.mini time{display:none}
+ .voice-choices b{font-size:.9rem}
+}
+@media(max-width:380px){
+ .timer-form .dialogfoot .primary{padding:9px}
+ .segments button{gap:3px;font-size:.8rem}
+ .segments svg{width:13px}
+ .voice-choices .spread{flex-wrap:wrap;gap:0}
+ .timer-form .textbtn{font-size:.83rem}
+ .step{gap:4px}
+ .step .square{width:28px}
+ .item{gap:9px}
+}

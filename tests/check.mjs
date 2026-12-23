@@ -3,7 +3,7 @@ import {mkdirSync,readFileSync,writeFileSync,existsSync,readdirSync} from "node:
 import ts from "typescript";
 import {deleteApp} from "firebase/app";
 mkdirSync("work",{recursive:true});
-for(const file of ["cloud","model"]){
+for(const file of ["cloud","model","timers"]){
  const result=ts.transpileModule(readFileSync("lib/"+file+".ts","utf8"),{compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext}});
  writeFileSync("work/"+file+".mjs",result.outputText.replaceAll('"./model"','"./model.mjs"'));
 }

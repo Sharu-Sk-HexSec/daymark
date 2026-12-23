@@ -1,0 +1,14 @@
+Daymark's standalone speech worker includes eSpeak NG compiled by the
+Echogarden project. The engine, speech data, worker and build script are
+distributed under the GNU GPL version 3. See COPYING.txt.
+
+Source and build instructions
+https://github.com/echogarden/espeak-ng/tree/fork
+https://github.com/echogarden/espeak-ng-emscripten
+https://www.npmjs.com/package/@echogarden/espeak-ng-emscripten/v/0.3.5
+https://github.com/Sharu-Sk-HexSec/daymark/tree/main/speech
+
+Daymark, 2026-12-23. The packaging script regenerates the loader index with
+only the English and Tamil dictionaries, phoneme tables, and m3/f3 variants.
+It splits that data into two files. Run npm ci and npm run prebuild from the
+Daymark source tree to reproduce the worker. No external speech service is used.

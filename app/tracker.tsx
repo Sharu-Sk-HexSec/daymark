@@ -5,6 +5,9 @@ import {type Storage,explain} from "../lib/connection";
 import {templates,goalDraft,isoDay,complete,type Goal,type Step} from "../lib/model";
 import {AccountPanel,Modal,GoalCard,Week,Meter,Editor,icons,countLabel,pretty} from "./widgets";
 
+import {ReminderRail,TimerButton,TimerPicker} from "./timers";
+import {withTimers,type Plan} from "../lib/timers";
+
 const tabs=["Overview","My goals","Activity"] as const;
 const filters=["Active","Completed","Archived"] as const;
 type Tab=typeof tabs[number];type Filter=typeof filters[number];
@@ -15,6 +18,7 @@ export default function Tracker({storage}:{storage:Storage}){
  const initials=names.slice(0,2).map(n=>n[0]).join("").toUpperCase()||"D";
  const [view,setView]=useState<Tab>("Overview"),[filter,setFilter]=useState<Filter>("Active");
  const [time,setTime]=useState<Date|null>(null),[panel,show]=useState(false),[editing,edit]=useState<Goal|null>(null);
+ const [timing,setTiming]=useState<{goal:Goal;step:string}|null>(null);
  const [notice,say]=useState(""),[problem,warn]=useState("");
  const [reminder,ask]=useState(false),[query,search]=useState(""),[month,shift]=useState(0);
  useEffect(()=>{setTime(new Date());const tick=setInterval(()=>setTime(new Date()),60000);return()=>clearInterval(tick)},[]);
@@ -28,11 +32,17 @@ export default function Tracker({storage}:{storage:Storage}){
  const stateLabel={login:"Sign in",ready:"Saved",saving:"Saving…",offline:"Offline",loading:"Connecting…",error:"Retry sync"}[phase];
  function open(g:Goal){edit(g);warn("");ask(false)}
  function nav(t:Tab,f:Filter="Active"){setView(t);setFilter(f);search("");shift(0);window.scrollTo({top:0})}
- async function save(g:Goal){
+ function timeStep(goal:Goal,step:Step){warn("");setTiming({goal,step:step.id})}
+ function applyTimer(id:string,plan:Plan|null){
+  if(!timing)return;
+  try{void save(withTimers(timing.goal,{[id]:plan}),plan?"Step timer saved":"Timer removed")}
+  catch(e){warn(e instanceof Error?e.message:"Check your timer.")}
+ }
+ async function save(g:Goal,message?:string){
   warn("");
-  try{const next=await storage.save(g);edit(null);ask(false);
+  try{const next=await storage.save(withTimers(g));edit(null);ask(false);setTiming(null);
    if(!g.rev){nav("Overview");say("Goal saved")}
-   else{if(view==="My goals")setFilter(status(next));say(next.archived?"Moved to archive":complete(next)?"Goal complete!":"Changes saved")}
+   else{if(view==="My goals")setFilter(status(next));say(message??(next.archived?"Moved to archive":complete(next)?"Goal complete!":"Changes saved"))}
   }catch(e){warn(explain(e))}
  }
  async function stepChange(g:Goal,s:Step){
@@ -46,7 +56,7 @@ export default function Tracker({storage}:{storage:Storage}){
  const anchor=new Date(now);if(!distinct.has(isoDay(anchor)))anchor.setDate(anchor.getDate()-1);
  while(distinct.has(isoDay(anchor))){streak++;anchor.setDate(anchor.getDate()-1)}
  const achievements=goals.filter(g=>complete(g)&&g.steps.some(s=>s.done)).map(g=>new Date(Math.max(...g.steps.map(s=>Date.parse(s.done!))))).filter(d=>d.getMonth()===thisMonth.getMonth()&&d.getFullYear()===thisMonth.getFullYear()).length;
- const cards=(items:Goal[])=><div className="grid">{items.map(g=><GoalCard key={g.id} goal={g} open={()=>open(g)} now={now}/>)}</div>;
+ const cards=(items:Goal[])=><div className="grid">{items.map(g=><GoalCard key={g.id} goal={g} open={()=>open(g)} now={now} busy={busy} onTimer={s=>timeStep(g,s)}/>)}</div>;
  const starter=<section className="block"><div className="spread"><h2>Start with a template</h2><button className="textbtn" onClick={()=>open(goalDraft())}>Start blank</button></div>
  <div className="grid">{templates.map(t=>{const Icon=icons[t.category];return <button key={t.title} className="panel template" onClick={()=>open(goalDraft(t))}>
  <span className={'tile '+t.category}><Icon/></span>
@@ -63,12 +73,13 @@ export default function Tracker({storage}:{storage:Storage}){
  <div className="spread greeting"><div><div className="small date">{time?<><span className="wide">{pretty(time,true)}</span><span className="narrow">{pretty(time)}</span></>:" "}</div><h1>{view==="Overview"?(names.length?"Hello, "+names[0]:"Overview"):view}</h1></div>
  <button className="primary flex" onClick={()=>open(goalDraft())} disabled={busy||phase==="offline"}><Plus size={20}/>New goal</button></div>
  {storage.error&&<div className="banner spread" role="alert"><span>{storage.error}</span><button className="textbtn" onClick={()=>storage.refresh()}>{phase==="offline"?"Retry":"Reconnect"}</button></div>}
+ <ReminderRail storage={storage}/>
  {view==="Overview"&&<>
  <div className="stats"><Meter steps={all} hero/><Week steps={done.map(x=>x.step)} now={now}/></div>
  {!goals.length?starter:<>
  <section className="block"><div className="spread"><h2>Active goals</h2><button className="textbtn" onClick={()=>nav("My goals")}>View all</button></div>
  {active.length?cards(active.slice(0,3)):<div className="panel empty"><Trophy/><h3>No active goals</h3><button className="textbtn" onClick={()=>nav("My goals",visible.length?"Completed":"Archived")}>View {visible.length?"completed":"archived"} goals</button></div>}</section>
- {active.length>0&&<section className="block"><h2>Next steps</h2><div className="panel list">{active.map(g=>{const next=g.steps.find(s=>!s.done)!;return <div key={g.id} className="item"><button disabled={busy} className="tick" aria-label={"Complete "+next.title} onClick={()=>void stepChange(g,next)}><Check size={14}/></button><button className="steptext" onClick={()=>open(g)}><span>{next.title}</span><span className="small">{g.title}</span></button></div>})}</div></section>}
+ {active.length>0&&<section className="block"><h2>Next steps</h2><div className="panel list">{active.map(g=>{const next=g.steps.find(s=>!s.done)!;return <div key={g.id} className="item"><button disabled={busy} className="tick" aria-label={"Complete "+next.title} onClick={()=>void stepChange(g,next)}><Check size={14}/></button><button className="steptext" onClick={()=>open(g)}><span>{next.title}</span><span className="small">{g.title}</span></button><TimerButton step={next} disabled={busy} onClick={()=>timeStep(g,next)}/></div>})}</div></section>}
  </>}
  </>}
  {view==="My goals"&&<><div className="filters spread"><div className="flex">{filters.map(f=><button key={f} className={filter===f?"selected":""} onClick={()=>setFilter(f)}>{f} <span>{goals.filter(g=>status(g)===f).length}</span></button>)}</div><input type="search" aria-label="Search goals" placeholder="Search goals" value={query} onChange={e=>search(e.target.value)}/></div>
@@ -80,6 +91,9 @@ export default function Tracker({storage}:{storage:Storage}){
  <section className="block"><h2>Completed steps</h2>{monthDone.length?<div className="panel list">{monthDone.map(({goal:g,step:s,when})=><div key={g.id+s.id} className="item"><button disabled={busy} className="tick checked" onClick={()=>void stepChange(g,s)} aria-label={"Undo "+s.title}><Check size={16}/></button><button className="steptext" onClick={()=>open(g)}><span>{s.title}<small>{g.title}</small></span><span className="small">{pretty(when)}</span></button></div>)}</div>:<p className="panel empty">No steps completed this month.</p>}</section>
  </>}
  </main>
+ {timing&&<Modal title="Step timer" busy={busy} close={()=>setTiming(null)}>
+  <TimerPicker goal={timing.goal} selected={timing.step} busy={busy} error={problem} onApply={applyTimer}/>
+ </Modal>}
  {editing&&!panel&&<Modal title={reminder?"Move to archive?":editing.rev?"Edit goal":"New goal"} busy={busy} close={()=>{edit(null);ask(false)}}>
  {reminder?<div className="dialogbody"><p>“{editing.title}” will move out of your active goals. You can restore all its steps from My goals.</p><div className="spread"><button className="textbtn" onClick={()=>ask(false)}>Cancel</button><button className="primary" disabled={busy} onClick={()=>void save({...editing,archived:true})}>Archive goal</button></div></div>:<Editor key={editing.id} initial={editing} now={now} busy={busy} error={problem} onSave={g=>void save(g)} onArchive={g=>g.archived?ask(true):void save(g)}/>}
  </Modal>}

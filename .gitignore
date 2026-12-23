@@ -5,3 +5,4 @@ work/
 .firebase/
 *debug*.log
 *.tsbuildinfo
+public/voice/
