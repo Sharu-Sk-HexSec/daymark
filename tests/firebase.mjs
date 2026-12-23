@@ -11,7 +11,7 @@ const [one,db]=open("alice"),[two]=open("alice"),[other]=open("bob","alice"),[an
 try{
  const [nonowner]=open("bob");await assert.rejects(nonowner.list(),{code:"permission-denied"});
  const g=goalDraft();g.title="Test goal";g.steps[0].title="Check off a step";
- const timed=withTimers(g,{[g.steps[0].id]:{message:"Time to focus.",seconds:120,voice:"woman"}});
+ const timed=withTimers(g,{[g.steps[0].id]:{message:"Time to focus.",seconds:120}});
  const saved=await one.save(timed);assert.equal(saved.rev,1);
  const [copy]=await two.list();assert.deepEqual(copy,saved);assert.deepEqual(copy.steps[0].timer,timed.steps[0].timer);
  const watched=new Promise((res,rej)=>{const end=one.subscribe(list=>{if(list[0]?.rev===2){end();res(list[0])}},rej)});

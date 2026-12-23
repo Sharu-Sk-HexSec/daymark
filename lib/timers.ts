@@ -1,6 +1,6 @@
 import type {Goal,Step,StepTimer} from "./model";
 
-export type Plan=Pick<StepTimer,"voice"|"message">&({seconds:number}|{at:number});
+export type Plan=Pick<StepTimer,"message">&({seconds:number}|{at:number});
 export type Alarm={goal:Goal;step:Step;timer:StepTimer};
 
 export function schedule(plan:Plan,now=Date.now()):StepTimer{
@@ -10,7 +10,7 @@ export function schedule(plan:Plan,now=Date.now()):StepTimer{
   throw Error("Choose a duration between 1 second and 24 hours.");
  const message=plan.message.trim();
  if(!message||message.length>200)throw Error("Enter up to 200 characters for your reminder.");
- return {id:crypto.randomUUID(),endsAt:new Date(ends).toISOString(),message,voice:plan.voice,
+ return {id:crypto.randomUUID(),endsAt:new Date(ends).toISOString(),message,
   ...("seconds" in plan?{seconds:plan.seconds}:{})};
 }
 

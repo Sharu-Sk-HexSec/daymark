@@ -3,7 +3,7 @@ export const categories=["Study","Education","Career","Personal","Health","Money
 const date=z.string().regex(/^\d{4}-\d\d-\d\d$/).refine(s=>{const d=new Date(s+"T00:00:00Z");return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s});
 export const TimerSchema=z.object({
  id:z.string().uuid(), endsAt:z.string().datetime(), message:z.string().trim().min(1).max(200),
- voice:z.enum(["man","woman"]), seconds:z.number().int().min(1).max(86400).optional()
+ seconds:z.number().int().min(1).max(86400).optional()
 });
 export type StepTimer=z.infer<typeof TimerSchema>;
 export const StepSchema=z.object({id:z.string().uuid(),title:z.string().trim().min(1).max(180),done:z.string().datetime().nullable(),timer:TimerSchema.optional()});

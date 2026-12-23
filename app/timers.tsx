@@ -1,13 +1,11 @@
-import {useEffect,useMemo,useRef,useState} from "react";
-import {AlarmClock,Check,Clock3,Play,Square,Timer,Volume2,X} from "lucide-react";
+import {useEffect,useMemo,useState} from "react";
+import {AlarmClock,Check,Clock3,Timer,X} from "lucide-react";
 import type {Goal,Step,StepTimer} from "../lib/model";
-import {localDateTime,remaining,schedule,timersFor,type Plan,type Alarm} from "../lib/timers";
-import {closeSound,enableSound,soundReady,speak,stopVoice} from "../lib/voice";
+import {localDateTime,remaining,schedule,timersFor,type Plan} from "../lib/timers";
 import type {Storage} from "../lib/connection";
 
 const defaultMessage="Time’s up! Put distractions aside and finish this step.";
 const endTime=(timer:StepTimer)=>new Date(timer.endsAt).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"});
-const audioHelp="Couldn’t play audio here. Check your sound settings and try again.";
 export function Countdown({timer}:{timer:StepTimer}){
  const [clock,tick]=useState(Date.now);
  useEffect(()=>{
@@ -38,28 +36,15 @@ export function TimerForm({step,pending,editing=false,busy=false,error,onApply}:
  const [seconds,setSeconds]=useState(String(duration%60));
  const [at,setAt]=useState(localDateTime(absolute>Date.now()?absolute:Date.now()+30*60*1000));
  const [message,setMessage]=useState(pending?.message??existing?.message??defaultMessage);
- const [voice,setVoice]=useState<StepTimer["voice"]>(pending?.voice??existing?.voice??"man");
- const [preview,setPreview]=useState(false),[problem,setProblem]=useState("");
- const run=useRef(0);
- function stop(){run.current++;stopVoice("preview");setPreview(false)}
- useEffect(()=>()=>{run.current++;stopVoice("preview")},[]);
- async function listen(){
-  if(preview){stop();return}
-  if(!message.trim()){setProblem("Enter your reminder first.");return}
-  const id=++run.current;setPreview(true);setProblem("");
-  const enabled=await enableSound();
-  if(id!==run.current)return;
-  const ok=enabled&&await speak("preview",{message,voice});
-  if(id===run.current){setPreview(false);if(!ok)setProblem(audioHelp)}
- }
+ const [problem,setProblem]=useState("");
  function apply(){
-  stop();setProblem("");
-  const plan:Plan=mode==="count"?{message,voice,seconds:Number(minutes)*60+Number(seconds)}:{message,voice,at:new Date(at).getTime()};
+  setProblem("");
+  const plan:Plan=mode==="count"?{message,seconds:Number(minutes)*60+Number(seconds)}:{message,at:new Date(at).getTime()};
   try{
    if(mode==="count"&&(!/^\d{0,4}$/.test(minutes)||!/^\d{0,2}$/.test(seconds)||Number(seconds)>59))
     throw Error("Use whole minutes and 0 to 59 seconds.");
    schedule(plan);
-   void enableSound();onApply(plan);
+   onApply(plan);
   }catch(e){setProblem(e instanceof Error?e.message:"Check your timer.")}
  }
  return <div className="timer-form"><fieldset disabled={busy}>
@@ -76,18 +61,12 @@ export function TimerForm({step,pending,editing=false,busy=false,error,onApply}:
    </div>
    <div className="presets">{[5,15,25,45].map(n=><button key={n} type="button" aria-pressed={Number(minutes)===n&&!Number(seconds)} onClick={()=>{setMinutes(String(n));setSeconds("0")}}>{n} min</button>)}</div>
   </div>:<label>Remind me at<input type="datetime-local" min={localDateTime(Date.now())} value={at} onChange={e=>setAt(e.target.value)}/></label>}
-  <label>If this step is unfinished, say<textarea maxLength={200} rows={2} value={message} placeholder="Write your own reminder" onChange={e=>{stop();setMessage(e.target.value)}}/></label>
-  <div className="voice-choices">
-   <div className="spread"><b>Reminder voice</b>
-   <button className="textbtn flex" type="button" onClick={listen}>{preview?<><Square size={14}/>Stop</>:<><Play size={15}/>Preview voice</>}</button></div>
-   <div className="segments" role="group" aria-label="Reminder voice">{(["man","woman"] as const).map(v=>
-    <button key={v} type="button" aria-pressed={voice===v} onClick={()=>{stop();setVoice(v)}}>{voice===v?<Check size={16}/>:<Volume2 size={16}/>}{v==="man"?"Man voice":"Woman voice"}</button>)}</div>
-  </div>
-  <small>{editing?"The timer starts when you save the goal. ":""}Keep Daymark open and your device awake with sound on. Speech plays on this device.</small>
+  <label>Reminder message<textarea maxLength={200} rows={2} value={message} placeholder="Write your own reminder" onChange={e=>setMessage(e.target.value)}/></label>
+  <small>{editing?"The timer starts when you save the goal. ":""}If the step is unfinished, this message will appear in Daymark when time runs out.</small>
   {(problem||error)&&<p className="warning" role="alert">{problem||error}</p>}
  </div>
  <div className="dialogfoot spread">
-  {existing||pending?<button type="button" className="textbtn" onClick={()=>{stop();onApply(null)}}>Remove timer</button>:<span/>}
+  {existing||pending?<button type="button" className="textbtn" onClick={()=>onApply(null)}>Remove timer</button>:<span/>}
   <button type="button" className="primary" onClick={apply}>{busy?"Saving…":editing?"Apply timer":existing&&mode==="count"?"Restart timer":mode==="count"?"Start timer":"Set reminder"}</button>
  </div>
  </fieldset></div>
@@ -108,101 +87,61 @@ export function TimerPicker({goal,selected,busy,error,onApply}:{
  </>
 }
 
-function readFlag(key:string){
- try{return localStorage.getItem(key)}catch{return null}
-}
-function flag(key:string,value:string){
- try{localStorage.setItem(key,value)}catch{/* In-memory tracking still works in restricted browsers. */}
-}
-
-function AlertRow({alarm,auto,onDismiss}:{alarm:Alarm;auto:boolean;onDismiss:()=>void}){
- const {step,goal,timer}=alarm;
- const [playing,setPlaying]=useState(false),[problem,setProblem]=useState(false);
- const token=useRef(0);
- async function play(automatic=false){
-  const seq=++token.current;
-  if(playing){stopVoice(timer.id);setPlaying(false);return}
-  setPlaying(true);setProblem(false);
-  const armed=automatic?soundReady():await enableSound();
-  if(seq!==token.current)return;
-  const ok=armed&&await speak(timer.id,timer);
-  if(seq===token.current){setPlaying(false);setProblem(!ok)}
- }
- useEffect(()=>{
-  if(auto)void play(true);
-  return ()=>{token.current++;stopVoice(timer.id)}
- },[timer.id]);
- return <div className="alarm-row" role="alert">
-  <span className="alarm-icon"><AlarmClock size={21}/></span>
-  <div className="alarm-text"><b>Time’s up · {step.title}</b><small>{goal.title}</small>
-   <p>{timer.message}</p>{problem&&<small>{audioHelp}</small>}
-  </div>
-  <div className="flex alarm-actions">
-   <button type="button" className="outlined" onClick={()=>void play()}>{playing?<><Square size={14}/>Stop</>:<><Volume2 size={17}/>Play</>}</button>
-   <button className="square" title="Dismiss reminder" aria-label={"Dismiss reminder for "+step.title} onClick={onDismiss}><X size={18}/></button>
-  </div>
- </div>
+const key=(id:string)=>"daymark-reminder-v1-"+id;
+function dismissed(id:string){
+ try{return localStorage.getItem(key(id))==="dismissed"}catch{return false}
 }
 
 export function ReminderRail({storage}:{storage:Storage}){
  const {goals,phase}=storage;
  const alarms=useMemo(()=>timersFor(goals),[goals]);
- const [now,tick]=useState(Date.now);
- const [ready,setReady]=useState(soundReady);
- const [failed,setFailed]=useState(false);
- const [alerts,show]=useState<{id:string;auto:boolean}[]>([]);
- const handled=useRef(new Set<string>());
- const key=(id:string)=>"daymark-reminder-v1-"+id;
- useEffect(()=>()=>closeSound(),[]);
+ const [visible,show]=useState<string[]>([]);
  useEffect(()=>{
-  const update=()=>{tick(Date.now());setReady(soundReady())};
-  update();
-  const onStorage=(e:StorageEvent)=>{
-   if(e.key?.startsWith("daymark-reminder-v1-")&&e.newValue==="dismissed")show(list=>list.filter(a=>key(a.id)!==e.key));
+  // Wait for a pending completion to finish before displaying a new reminder.
+  if(phase==="saving"||phase==="loading")return;
+  let timeout:ReturnType<typeof setTimeout>|undefined;
+  const update=()=>{
+   clearTimeout(timeout);
+   const now=Date.now();
+   const due:string[]=[];
+   for(const {timer} of alarms){
+    const delay=Date.parse(timer.endsAt)-now;
+    if(delay>0){
+     timeout=setTimeout(update,Math.min(delay+10,2147480000));
+     break;
+    }
+    if(!dismissed(timer.id))due.push(timer.id);
+   }
+   show(due);
   };
-  window.addEventListener("storage",onStorage);
-  window.addEventListener("focus",update);window.addEventListener("pageshow",update);
+  update();
+  const sync=(event:StorageEvent)=>{
+   if(event.key?.startsWith("daymark-reminder-v1-")&&event.newValue==="dismissed")
+    show(ids=>ids.filter(id=>key(id)!==event.key));
+  };
+  window.addEventListener("storage",sync);
+  window.addEventListener("pageshow",update);
   document.addEventListener("visibilitychange",update);
   return ()=>{
-   window.removeEventListener("storage",onStorage);
-   window.removeEventListener("focus",update);window.removeEventListener("pageshow",update);
+   clearTimeout(timeout);
+   window.removeEventListener("storage",sync);
+   window.removeEventListener("pageshow",update);
    document.removeEventListener("visibilitychange",update);
-  }
- },[alarms]);
- useEffect(()=>{
-  if(!alarms.length){show(list=>list.length?[]:list);return}
-  const current=Date.now();
-  const future=alarms.find(a=>Date.parse(a.timer.endsAt)>current);
-  const timeout=future?setTimeout(()=>tick(Date.now()),Math.min(2147480000,Date.parse(future.timer.endsAt)-current+10)):undefined;
-  let disposed=false;
-  // Let an in-flight step completion settle before speaking.
-  if(phase!=="saving"&&phase!=="loading")for(const {timer} of alarms){
-   if(Date.parse(timer.endsAt)>current||handled.current.has(timer.id))continue;
-   const deliver=()=>{
-    if(disposed||handled.current.has(timer.id))return;
-    handled.current.add(timer.id);
-    const prev=readFlag(key(timer.id));
-    if(prev==="dismissed")return;
-    const auto=!prev&&soundReady()&&Date.now()-Date.parse(timer.endsAt)<60000;
-    if(auto)flag(key(timer.id),"announced");
-    show(list=>[...list,{id:timer.id,auto}]);
-   };
-   if(navigator.locks)void navigator.locks.request(key(timer.id),deliver).catch(deliver);
-   else deliver();
-  }
-  return ()=>{disposed=true;clearTimeout(timeout)}
- },[alarms,now,phase]);
- const future=alarms.some(a=>Date.parse(a.timer.endsAt)>now);
- const visible=alerts.flatMap(item=>{
-  const alarm=alarms.find(a=>a.timer.id===item.id);
-  return alarm?[{...item,alarm}]:[];
- });
- if(!visible.length&&(!future||ready))return null;
+  };
+ },[alarms,phase]);
+ function dismiss(id:string){
+  try{localStorage.setItem(key(id),"dismissed")}catch{/* Dismiss for this view if storage is unavailable. */}
+  show(ids=>ids.filter(item=>item!==id));
+ }
+ const active=alarms.filter(({timer})=>visible.includes(timer.id));
+ if(!active.length)return null;
  return <section aria-label="Step reminders" className="alarm-rail">
-  {future&&!ready&&<div className="banner spread">
-   <span>{failed?audioHelp:"A step timer is running. Turn on voice reminders in this tab."}</span>
-   <button className="textbtn flex" type="button" onClick={async()=>{const ok=await enableSound();setReady(ok);setFailed(!ok)}}><Volume2 size={17}/>Enable voice</button>
-  </div>}
-  {visible.map(({alarm,auto,id})=><AlertRow key={id} alarm={alarm} auto={auto} onDismiss={()=>{flag(key(id),"dismissed");show(old=>old.filter(x=>x.id!==id))}}/>)}
+  {active.map(({goal,step,timer})=><div className="alarm-row" role="alert" key={timer.id}>
+   <span className="alarm-icon"><AlarmClock size={21}/></span>
+   <div className="alarm-text"><b>Time’s up · {step.title}</b><small>{goal.title}</small>
+    <p>{timer.message}</p>
+   </div>
+   <button className="square" title="Dismiss reminder" aria-label={"Dismiss reminder for "+step.title} onClick={()=>dismiss(timer.id)}><X size={18}/></button>
+  </div>)}
  </section>
 }

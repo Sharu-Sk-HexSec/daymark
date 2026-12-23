@@ -29,4 +29,6 @@ assert.match(scripts,/daymark-goals/);
 assert.doesNotMatch(scripts,/\/api\/goals|signout-with-chatgpt|signin-with-chatgpt|BEGIN PRIVATE KEY|@gmail\.com|service_account/);
 assert.doesNotMatch(scripts,/url\(\/?ridge\.svg\)/);
 assert(existsSync("docs/ridge.svg"));
+assert(!existsSync("docs/voice"));
+assert.doesNotMatch(scripts,/AudioContext|speechSynthesis|Preview voice|Enable voice|voice\/worker/);
 console.log("PASS project-relative assets, Firebase popup name, application identity and standalone hosting checks.");

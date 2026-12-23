@@ -56,8 +56,6 @@ dialog{padding:0;border:0;border-radius:22px;background:white;color:inherit;box-
 .segments button:hover{color:#33203e}
 .presets{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:9px}
 .presets button{min-height:34px;border:1px solid var(--line);padding:5px 3px;font-size:.84rem}
-.voice-choices .spread{margin-bottom:5px}
-.voice-choices .textbtn{gap:5px}
 .alarm-rail{display:grid;gap:12px;min-width:0}
 .alarm-row{display:flex;align-items:flex-start;gap:14px;background:#f1ebf9;border:1px solid #d8cee7;border-radius:18px;padding:18px 20px}
 .alarm-icon{background:var(--lav);color:#59406a;padding:10px;border-radius:13px;display:flex}
@@ -65,23 +63,19 @@ dialog{padding:0;border:0;border-radius:22px;background:white;color:inherit;box-
 .alarm-text b{color:#503c62}
 .alarm-text small{display:block}
 .alarm-text p{margin-top:6px;white-space:pre-wrap}
-.alarm-actions .outlined{min-height:38px;padding:8px 13px}
 @media(max-width:700px){
  .timer-target{padding:13px 18px 0}
  .timer-form .dialogbody{gap:12px}
  .timer-form .dialogfoot{gap:5px}
  .card-clock{padding:10px 17px}
- .alarm-row{display:grid;grid-template-columns:auto minmax(0,1fr);padding:14px;gap:10px}
- .alarm-actions{grid-column:2;justify-content:space-between}
+ .alarm-row{padding:14px;gap:10px}
  .segments button{padding:6px 3px;font-size:.85rem}
  .clock-button.mini time{display:none}
- .voice-choices b{font-size:.9rem}
 }
 @media(max-width:380px){
  .timer-form .dialogfoot .primary{padding:9px}
  .segments button{gap:3px;font-size:.8rem}
  .segments svg{width:13px}
- .voice-choices .spread{flex-wrap:wrap;gap:0}
  .timer-form .textbtn{font-size:.83rem}
  .step{gap:4px}
  .step .square{width:28px}
