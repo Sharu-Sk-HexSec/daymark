@@ -1,1 +1,0 @@
-{"firestore":{"rules":"fixture.rules"},"emulators":{"firestore":{"port":8580},"ui":{"enabled":false}}}
