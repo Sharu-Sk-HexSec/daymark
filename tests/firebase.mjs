@@ -1,5 +1,5 @@
 import {initializeApp,deleteApp} from "firebase/app";
-import {getFirestore,connectFirestoreEmulator,deleteDoc,doc,terminate} from "firebase/firestore";
+import {getFirestore,connectFirestoreEmulator,deleteDoc,doc,terminate,getDocFromServer,setDoc} from "firebase/firestore";
 import assert from 'node:assert/strict';
 import {records} from '../work/cloud.mjs';
 import {goalDraft,progress,weekDates,isoDay,merge} from '../work/model.mjs';
@@ -7,9 +7,23 @@ import {withTimers} from '../work/timers.mjs';
 const all=[];
 function open(uid,path=uid){const app=initializeApp({projectId:'demo-daymark-test',apiKey:"mock",appId:"test"},crypto.randomUUID());const db=getFirestore(app);
 connectFirestoreEmulator(db,"127.0.0.1",8580,uid?{mockUserToken:{sub:uid,email:uid+"@example.com",email_verified:true,firebase:{identities:{email:[uid+"@example.com"]},sign_in_provider:"google.com"}}}:{});all.push([app,db]);return [records(db,path),db]}
-const [one,db]=open("alice"),[two]=open("alice"),[other]=open("bob","alice"),[anon]=open(null,"alice");
+const [one,db]=open("alice"),[two,db2]=open("alice"),[other,db3]=open("bob","alice"),[anon,db4]=open(null,"alice");
 try{
  const [nonowner]=open("bob");await assert.rejects(nonowner.list(),{code:"permission-denied"});
+ const link=database=>doc(database,"daymark","alice","settings","calendar");
+ const value={calendarId:"abc123@group.calendar.google.com"};
+ assert.equal((await getDocFromServer(link(db))).exists(),false);
+ for(const account of [db3,db4]){
+  await assert.rejects(setDoc(link(account),value),{code:"permission-denied"});
+  await assert.rejects(getDocFromServer(link(account)),{code:"permission-denied"});
+ }
+ for(const invalid of [{calendarId:"primary"},{...value,token:"never-store"},{}])
+  await assert.rejects(setDoc(link(db),invalid),{code:"permission-denied"});
+ await setDoc(link(db),value);
+ assert.deepEqual((await getDocFromServer(link(db2))).data(),value);
+ await assert.rejects(setDoc(link(db2),value),{code:"permission-denied"});
+ await assert.rejects(deleteDoc(link(db)),{code:"permission-denied"});
+ console.log("PASS calendar link persists across devices, denies other accounts, extra fields and rewrites.");
  const g=goalDraft();g.title="Test goal";g.steps[0].title="Check off a step";
  const timed=withTimers(g,{[g.steps[0].id]:{message:"Time to focus.",seconds:120}});
  const saved=await one.save(timed);assert.equal(saved.rev,1);

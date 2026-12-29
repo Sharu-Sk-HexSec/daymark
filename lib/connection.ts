@@ -96,3 +96,8 @@ export function useStorage(){
  const storage:Storage|null=user&&loaded?{user,goals,phase,error,save,logout,refresh}:null;
  return {storage,user,phase,error,connecting,login,logout,refresh}
 }
+
+export const ownerDatabase=(uid:string)=>{
+ if(auth.currentUser?.uid!==uid)throw Error("Account changed");
+ return getFirestore(auth.app);
+};

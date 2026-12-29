@@ -5,6 +5,8 @@ import {GoalSchema,categories,progress,dayCount,isoDay,weekDates,type Goal,type 
 import {type Storage} from '../lib/connection';
 import {TimerButton,TimerForm} from "./timers";
 import {timersFor,withTimers,type Plan} from "../lib/timers";
+import {StepPdfs,type Library} from "./pdfs";
+import type {StudyPdf} from "../lib/pdfs";
 export const icons={Study:BookOpen,Education:GraduationCap,Career:BriefcaseBusiness,Personal:Target,Health:Heart,Money:Wallet,Travel:Plane,Project:Laptop}
 export const pretty=(d:Date,long=false)=>d.toLocaleDateString('en-GB',{day:'numeric',month:long?'long':'short',year:'numeric',...(long?{weekday:'long'}:{})})
 export const countLabel=(n:number,label:string)=>n+" "+label+(n===1?"":"s")
@@ -39,18 +41,22 @@ export function GoalCard({goal,open,now,busy,onTimer}:{goal:Goal;open:()=>void;n
  {step&&<div className="card-clock"><span className="small" title={step.title}>{step.title}</span><TimerButton step={step} onClick={()=>onTimer(step)} disabled={busy}/></div>}
  </div>
 }
-export function Editor({initial,now,onSave,busy,error,onArchive}:{initial:Goal,now:Date,onSave:(g:Goal)=>void,busy:boolean,error:string,onArchive:(g:Goal)=>void}){
+export function Editor({initial,now,onSave,busy,error,onArchive,library}:{initial:Goal,now:Date,library:Library,onSave:(g:Goal,files:StudyPdf[])=>void,busy:boolean,error:string,onArchive:(g:Goal)=>void}){
  const [goal,set]=useState(initial),[problem,warn]=useState("");
+ const [pending,setPending]=useState<StudyPdf[]>([]);
+ const [reading,read]=useState(0);
  const [plans,setPlans]=useState<Record<string,Plan|null>>({});
  const [timerStep,setTimerStep]=useState<Step|null>(null);
  const area=useRef<HTMLDivElement>(null);
  const patch=(p:Partial<Goal>)=>set(g=>({...g,...p}));
  const update=(step:Step,p:Partial<Step>)=>patch({steps:goal.steps.map(s=>s.id===step.id?{...s,...p}:s)});
- const add=()=>{patch({steps:[...goal.steps,{title:"",id:crypto.randomUUID(),done:null}]});requestAnimationFrame(()=>area.current?.querySelector<HTMLInputElement>(".step:last-child input")?.focus())};
+ const add=()=>{patch({steps:[...goal.steps,{title:"",id:crypto.randomUUID(),done:null}]});requestAnimationFrame(()=>area.current?.querySelector<HTMLInputElement>(".step-entry:last-child .step input")?.focus())};
  function submit(){
+  if(reading)return;
+  if(pending.some(f=>!goal.steps.some(s=>s.id===f.step&&s.title.trim()))){warn("Give each step with a PDF a name.");return}
   const valid=GoalSchema.safeParse({...goal,steps:goal.steps.filter(s=>s.title.trim()||s.done)});
   if(!valid.success){warn('Give your goal a title and add at least one step. Completed steps need a name.');return}warn("");
-  try{onSave(withTimers(valid.data,plans))}catch(e){warn(e instanceof Error?e.message:"Check your step timers.")}
+  try{onSave(withTimers(valid.data,plans),pending)}catch(e){warn(e instanceof Error?e.message:"Check your step timers.")}
  }
  return <><form onSubmit={e=>{e.preventDefault();submit()}}><fieldset disabled={busy}>
  <div className="dialogbody">
@@ -59,14 +65,20 @@ export function Editor({initial,now,onSave,busy,error,onArchive}:{initial:Goal,n
  <label>Target date<input type="date" value={goal.due} onChange={e=>patch({due:e.target.value})}/></label></div>
  <label>Notes <span className="optional">Optional</span><textarea rows={2} maxLength={2000} value={goal.notes} placeholder="Why does this matter to you?" onChange={e=>patch({notes:e.target.value})}/></label>
  <div className="spread"><b>Steps</b><span className="small">{progress(goal.steps).pct}% complete</span></div>
- <div ref={area} className="steps">{goal.steps.map((s,i)=><div className="step" key={s.id}><button type="button" className={'tick '+(s.done?"checked":"")} aria-label={"Complete step "+(i+1)} aria-pressed={!!s.done} onClick={()=>update(s,{done:s.done?null:new Date().toISOString()})}>{s.done&&<Check size={16}/>}</button><input className={s.done?"done":""} value={s.title} aria-label={"Step "+(i+1)} placeholder={i?"Another small step":"Your first small step"} onKeyDown={e=>{if(e.key==='Enter'&&s.title.trim()&&goal.steps.length<150){e.preventDefault();add()}}} maxLength={180} onChange={e=>update(s,{title:e.target.value})}/>
+ <div ref={area} className="steps">{goal.steps.map((s,i)=><div className="step-entry" key={s.id}><div className="step"><button type="button" className={'tick '+(s.done?"checked":"")} aria-label={"Complete step "+(i+1)} aria-pressed={!!s.done} onClick={()=>update(s,{done:s.done?null:new Date().toISOString()})}>{s.done&&<Check size={16}/>}</button><input className={s.done?"done":""} value={s.title} aria-label={"Step "+(i+1)} placeholder={i?"Another small step":"Your first small step"} onKeyDown={e=>{if(e.key==='Enter'&&s.title.trim()&&goal.steps.length<150){e.preventDefault();add()}}} maxLength={180} onChange={e=>update(s,{title:e.target.value})}/>
  {!goal.archived&&!s.done&&<TimerButton compact disabled={!s.title.trim()} pending={plans[s.id]} step={s} onClick={()=>setTimerStep(s)}/>}
- {goal.steps.length>1&&<button type="button" className="square" aria-label={"Remove step "+(i+1)} onClick={()=>{if(!s.done||confirm('Remove this completed step from your history?'))patch({steps:goal.steps.filter(t=>t.id!==s.id)})}}><X size={17}/></button>}</div>)}</div>
+ {goal.steps.length>1&&<button type="button" className="square" aria-label={"Remove step "+(i+1)} onClick={()=>{if(pending.some(f=>f.step===s.id)&&!confirm("Discard this step’s pending PDFs?"))return;
+ if(s.done&&!confirm("Remove this completed step from your history?"))return;
+ setPending(files=>files.filter(f=>f.step!==s.id));patch({steps:goal.steps.filter(t=>t.id!==s.id)})}}><X size={17}/></button>}</div>
+ {(s.title.trim()||pending.some(f=>f.step===s.id))&&<StepPdfs library={library} goal={goal.id} step={s.id} pending={pending} update={setPending} reading={diff=>read(n=>n+diff)}/>}
+ </div>)}</div>
  <button type="button" className="textbtn flex" disabled={goal.steps.length>=150} onClick={add}><Plus size={17}/>Add step</button>
+ <span className="small pdf-note">PDFs stay in this browser only. Save the goal to keep new files. Clearing site data erases local copies.</span>
+ {library.error&&<p role="alert" className="warning">{library.error}</p>}
  {goal.due&&<span className="small">{dayCount(goal.due,now)<0?"Past target date":dayCount(goal.due,now)===0?"Due today":countLabel(dayCount(goal.due,now),'day')+" to go"}</span>}
  {(error||problem)&&<p role="alert" className="warning">{error||problem}</p>}
  </div>
- <div className="dialogfoot spread">{initial.rev?<button type="button" className="textbtn flex" onClick={()=>onArchive({...initial,archived:!initial.archived})}>{initial.archived?<><RotateCcw size={17}/>Restore</>:<><Archive size={17}/>Archive</>}</button>:<span/>}<button className="primary">{busy?"Saving…":goal.rev?"Save changes":"Save goal"}</button></div>
+ <div className="dialogfoot spread">{initial.rev?<button type="button" className="textbtn flex" disabled={!!pending.length||!!reading} onClick={()=>onArchive({...initial,archived:!initial.archived})}>{initial.archived?<><RotateCcw size={17}/>Restore</>:<><Archive size={17}/>Archive</>}</button>:<span/>}<button className="primary" disabled={!!reading}>{reading?"Checking…":busy?"Saving…":goal.rev?"Save changes":"Save goal"}</button></div>
  </fieldset></form>
  {timerStep&&<Modal title="Step timer" close={()=>setTimerStep(null)}>
   <div className="timer-target"><b>{timerStep.title}</b></div>
@@ -88,7 +100,8 @@ export function AccountPanel({storage}:{storage:Storage}){
   <h3 className="flex"><CloudCheck/>Cloud Firestore</h3>
   <p>{user.email}</p>
   <div className="soft">{countLabel(goals.length,"goal")} including archived goals</div>
-  <button className="outlined flex" onClick={download}><Download size={18}/>Download backup</button>
+  <button className="outlined flex" onClick={download}><Download size={18}/>Download goal backup</button>
+  <small>Download your local study PDFs separately.</small>
   <button className="textbtn flex" onClick={()=>void logout()}><LogOut size={17}/>Sign out</button>
  </div>
 }

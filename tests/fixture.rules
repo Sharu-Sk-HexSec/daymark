@@ -25,5 +25,13 @@ service cloud.firestore {
       allow update: if isOwner(uid) && validGoal(goalId) && request.resource.data.rev == resource.data.rev + 1;
       allow delete: if false;
     }
+    match /daymark/{uid}/settings/calendar {
+      allow get: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['calendarId'])
+        && request.resource.data.calendarId is string
+        && request.resource.data.calendarId.matches('^[a-zA-Z0-9_-]+@group[.]calendar[.]google[.]com$');
+      allow list, update, delete: if false;
+    }
   }
 }

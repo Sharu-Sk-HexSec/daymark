@@ -81,3 +81,37 @@ dialog{padding:0;border:0;border-radius:22px;background:white;color:inherit;box-
  .step .square{width:28px}
  .item{gap:9px}
 }
+
+/* Local attachments */
+.step-entry,.pdf-slot,.steps{min-width:0}
+.steps{grid-template-columns:minmax(0,1fr)}
+.pdf-slot{margin-left:35px}
+.pdf-slot input[hidden]{display:none}
+.pdf-slot .textbtn{min-height:32px;gap:5px;font-size:.85rem}
+.pdf-row{background:#f6f3f9;border-radius:11px;padding:5px 6px 5px 10px;gap:5px;margin:4px 0}
+.pdf-row>a:first-of-type{flex:1;min-width:0;overflow-wrap:anywhere;font-size:.9rem}
+.pdf-row .small{font-size:.75rem;white-space:nowrap}
+.pdf-row .square{height:32px;width:32px;color:var(--brown)}
+.pdf-note{line-height:1.5;margin-top:-10px}
+.file-link{padding:18px 22px 0}
+@media(max-width:480px){.pdf-slot{margin-left:28px}.pdf-row>svg{display:none}.pdf-row .small{font-size:.7rem}.pdf-row{gap:3px}}
+
+/* Calendar */
+.cal-intro{display:flex;gap:24px;align-items:center;justify-content:space-between;padding:clamp(19px,3vw,32px)}
+.cal-copy,.cal-actions{display:grid;gap:12px}
+.cal-copy{max-width:680px;overflow-wrap:anywhere}
+.cal-copy h2{color:var(--brown)}
+.cal-copy h2+.small{margin-top:-8px}
+.cal-copy p{line-height:1.55}
+.cal-actions{justify-items:stretch;text-align:center;padding:18px;background:#f5f2fa;border-radius:16px}
+.cal-actions a{justify-content:center;text-decoration:none;font-size:.88rem}
+.cal-hint{margin:6px 0 17px}
+.cal-item{padding:14px 0}
+.cal-item>svg{color:var(--brown)}
+.cal-title{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:650}
+.cal-title .small{margin-top:3px}
+.cal-item a{font-size:.88rem}
+@media(min-width:701px) and (max-width:920px){nav button{padding-inline:9px;font-size:.89rem}.account .small{display:none}}
+@media(max-width:740px){.cal-intro{flex-direction:column;align-items:stretch;gap:15px}.cal-actions{gap:5px;padding:13px}.cal-item{flex-wrap:wrap;gap:8px}.cal-item .cal-title{flex-basis:calc(100% - 36px)}.cal-item a{margin-left:28px}}
+@media(max-width:520px){nav{width:100%;gap:0;justify-content:space-between}nav button{font-size:clamp(.76rem,3.5vw,.92rem);padding:9px 1.9vw}}
+.steptext .pdf-count{color:var(--brown);font-size:.79rem;font-weight:650}

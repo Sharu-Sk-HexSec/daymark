@@ -7,7 +7,7 @@
     "dev": "vite",
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
-    "test": "node tests/check.mjs && node tests/timers.mjs"
+    "test": "node tests/check.mjs && node tests/timers.mjs && node tests/study.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.1",
@@ -20,6 +20,7 @@
   "devDependencies": {
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
+    "fake-indexeddb": "6.2.9",
     "typescript": "5.9.3",
     "vite": "8.4.1"
   }

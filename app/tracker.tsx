@@ -8,12 +8,18 @@ import {AccountPanel,Modal,GoalCard,Week,Meter,Editor,icons,countLabel,pretty} f
 import {ReminderRail,TimerButton,TimerPicker} from "./timers";
 import {withTimers,type Plan} from "../lib/timers";
 
-const tabs=["Overview","My goals","Activity"] as const;
+import {useStudyFiles,PdfRow} from "./pdfs";
+import type {StudyPdf} from "../lib/pdfs";
+import {CalendarPanel,useCalendar} from "./calendar";
+const tabs=["Overview","My goals","Activity","Calendar"] as const;
 const filters=["Active","Completed","Archived"] as const;
 type Tab=typeof tabs[number];type Filter=typeof filters[number];
 function status(g:Goal):Filter{return g.archived?"Archived":complete(g)?"Completed":"Active"}
 export default function Tracker({storage}:{storage:Storage}){
  const {goals,phase,user}=storage;
+ const calendar=useCalendar(storage);
+ const library=useStudyFiles(user.uid);
+ const [showFiles,toggleFiles]=useState(false);
  const names=user.displayName?.trim().split(/\s+/).filter(Boolean)||[];
  const initials=names.slice(0,2).map(n=>n[0]).join("").toUpperCase()||"D";
  const [view,setView]=useState<Tab>("Overview"),[filter,setFilter]=useState<Filter>("Active");
@@ -27,7 +33,7 @@ export default function Tracker({storage}:{storage:Storage}){
  const visible=goals.filter(g=>!g.archived);
  const all=visible.flatMap(g=>g.steps);
  const done=goals.flatMap(g=>g.steps.flatMap(s=>s.done?[{goal:g,step:s,when:new Date(s.done)}]:[])).sort((a,b)=>+b.when-+a.when);
- const busy=phase==="saving";
+ const busy=phase==="saving"||library.working;
  const shown=goals.filter(g=>status(g)===filter&&(g.title+" "+g.category+" "+g.notes).toLowerCase().includes(query.toLowerCase().trim()));
  const stateLabel={login:"Sign in",ready:"Saved",saving:"Saving…",offline:"Offline",loading:"Connecting…",error:"Retry sync"}[phase];
  function open(g:Goal){edit(g);warn("");ask(false)}
@@ -38,9 +44,9 @@ export default function Tracker({storage}:{storage:Storage}){
   try{void save(withTimers(timing.goal,{[id]:plan}),plan?"Step timer saved":"Timer removed")}
   catch(e){warn(e instanceof Error?e.message:"Check your timer.")}
  }
- async function save(g:Goal,message?:string){
+ async function save(g:Goal,message?:string,files:StudyPdf[]=[]){
   warn("");
-  try{const next=await storage.save(withTimers(g));edit(null);ask(false);setTiming(null);
+  try{const next=await storage.save(withTimers(g));await library.store(files);edit(null);ask(false);setTiming(null);
    if(!g.rev){nav("Overview");say("Goal saved")}
    else{if(view==="My goals")setFilter(status(next));say(message??(next.archived?"Moved to archive":complete(next)?"Goal complete!":"Changes saved"))}
   }catch(e){warn(explain(e))}
@@ -73,13 +79,16 @@ export default function Tracker({storage}:{storage:Storage}){
  <div className="spread greeting"><div><div className="small date">{time?<><span className="wide">{pretty(time,true)}</span><span className="narrow">{pretty(time)}</span></>:" "}</div><h1>{view==="Overview"?(names.length?"Hello, "+names[0]:"Overview"):view}</h1></div>
  <button className="primary flex" onClick={()=>open(goalDraft())} disabled={busy||phase==="offline"}><Plus size={20}/>New goal</button></div>
  {storage.error&&<div className="banner spread" role="alert"><span>{storage.error}</span><button className="textbtn" onClick={()=>storage.refresh()}>{phase==="offline"?"Retry":"Reconnect"}</button></div>}
+ {library.error&&<div className="banner spread" role="alert">{library.error}{!!library.retry.length&&<button className="textbtn" disabled={busy} onClick={()=>void library.store(library.retry)}>Retry PDFs</button>}</div>}
+ {view!=="Calendar"&&calendar.issue&&<div className="banner spread" role="alert">Calendar sync stopped.<button className="textbtn" onClick={()=>nav("Calendar")}>View details</button></div>}
+ {view==="Calendar"&&<CalendarPanel storage={storage} connection={calendar}/>}
  <ReminderRail storage={storage}/>
  {view==="Overview"&&<>
  <div className="stats"><Meter steps={all} hero/><Week steps={done.map(x=>x.step)} now={now}/></div>
  {!goals.length?starter:<>
  <section className="block"><div className="spread"><h2>Active goals</h2><button className="textbtn" onClick={()=>nav("My goals")}>View all</button></div>
  {active.length?cards(active.slice(0,3)):<div className="panel empty"><Trophy/><h3>No active goals</h3><button className="textbtn" onClick={()=>nav("My goals",visible.length?"Completed":"Archived")}>View {visible.length?"completed":"archived"} goals</button></div>}</section>
- {active.length>0&&<section className="block"><h2>Next steps</h2><div className="panel list">{active.map(g=>{const next=g.steps.find(s=>!s.done)!;return <div key={g.id} className="item"><button disabled={busy} className="tick" aria-label={"Complete "+next.title} onClick={()=>void stepChange(g,next)}><Check size={14}/></button><button className="steptext" onClick={()=>open(g)}><span>{next.title}</span><span className="small">{g.title}</span></button><TimerButton step={next} disabled={busy} onClick={()=>timeStep(g,next)}/></div>})}</div></section>}
+ {active.length>0&&<section className="block"><h2>Next steps</h2><div className="panel list">{active.map(g=>{const next=g.steps.find(s=>!s.done)!;const pdfCount=library.files.filter(f=>f.goal===g.id&&f.step===next.id).length;return <div key={g.id} className="item"><button disabled={busy} className="tick" aria-label={"Complete "+next.title} onClick={()=>void stepChange(g,next)}><Check size={14}/></button><button className="steptext" onClick={()=>open(g)}><span>{next.title}{pdfCount>0&&<small className="pdf-count">{countLabel(pdfCount,"PDF")} on this device</small>}</span><span className="small">{g.title}</span></button><TimerButton step={next} disabled={busy} onClick={()=>timeStep(g,next)}/></div>})}</div></section>}
  </>}
  </>}
  {view==="My goals"&&<><div className="filters spread"><div className="flex">{filters.map(f=><button key={f} className={filter===f?"selected":""} onClick={()=>setFilter(f)}>{f} <span>{goals.filter(g=>status(g)===f).length}</span></button>)}</div><input type="search" aria-label="Search goals" placeholder="Search goals" value={query} onChange={e=>search(e.target.value)}/></div>
@@ -95,9 +104,20 @@ export default function Tracker({storage}:{storage:Storage}){
   <TimerPicker goal={timing.goal} selected={timing.step} busy={busy} error={problem} onApply={applyTimer}/>
  </Modal>}
  {editing&&!panel&&<Modal title={reminder?"Move to archive?":editing.rev?"Edit goal":"New goal"} busy={busy} close={()=>{edit(null);ask(false)}}>
- {reminder?<div className="dialogbody"><p>“{editing.title}” will move out of your active goals. You can restore all its steps from My goals.</p><div className="spread"><button className="textbtn" onClick={()=>ask(false)}>Cancel</button><button className="primary" disabled={busy} onClick={()=>void save({...editing,archived:true})}>Archive goal</button></div></div>:<Editor key={editing.id} initial={editing} now={now} busy={busy} error={problem} onSave={g=>void save(g)} onArchive={g=>g.archived?ask(true):void save(g)}/>}
+ {reminder?<div className="dialogbody"><p>“{editing.title}” will move out of your active goals. You can restore all its steps from My goals.</p><div className="spread"><button className="textbtn" onClick={()=>ask(false)}>Cancel</button><button className="primary" disabled={busy} onClick={()=>void save({...editing,archived:true})}>Archive goal</button></div></div>:<Editor key={editing.id} initial={editing} now={now} busy={busy} error={problem} library={library} onSave={(g,files)=>void save(g,undefined,files)} onArchive={g=>g.archived?ask(true):void save(g)}/>}
  </Modal>}
- {panel&&<Modal title="Account & sync" close={()=>{show(false)}} busy={busy}><AccountPanel storage={storage}/></Modal>}
+ {panel&&<Modal title="Account & sync" close={()=>{show(false)}} busy={busy}><div className="file-link"><button type="button" className="outlined" onClick={()=>toggleFiles(true)}>Study PDFs · {library.files.length}</button></div>
+ <AccountPanel storage={storage}/>
+ {showFiles&&<Modal title="Study PDFs" close={()=>toggleFiles(false)}>
+ <div className="dialogbody">
+ <span className="small">On this browser only. Download a backup before clearing site data. Removing a file here deletes its local copy.</span>
+ {!library.files.length&&<p>Open a goal and choose Add PDF under a step.</p>}
+ {library.files.map(pdf=>{
+ const goal=goals.find(g=>g.id===pdf.goal),step=goal?.steps.find(s=>s.id===pdf.step);
+ return <div key={pdf.id}><div className="small">{goal?.title} · {step?.title||"Removed step"}</div><PdfRow pdf={pdf} remove={()=>void library.remove(pdf)}/></div>
+ })}
+ {library.error&&<p role="alert" className="warning">{library.error}</p>}
+ </div></Modal>}</Modal>}
  {notice&&<div className="toast flex" role="status"><Check size={17}/>{notice}</div>}
  </>;
 }
