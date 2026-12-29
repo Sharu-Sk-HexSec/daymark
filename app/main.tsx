@@ -3,6 +3,7 @@ import {LoaderCircle,MountainSnow,CloudCheck} from "lucide-react";
 import Tracker from "./tracker";
 import {useStorage} from "../lib/connection";
 import "./globals.css";
+import {ThemeToggle} from "./theme";
 
 function App(){
  const {storage,user,phase,error,connecting,login,logout,refresh}=useStorage();
@@ -11,7 +12,10 @@ function App(){
  return <main className="entry">
   <section className="welcome">
    <div className="landscape">
-    <div className="brand flex"><span><MountainSnow/></span>Daymark</div>
+    <div className="spread">
+     <div className="brand flex"><span><MountainSnow/></span>Daymark</div>
+     <ThemeToggle/>
+    </div>
     <h1>One goal.<br/>One step at a time.</h1>
    </div>
    <div className="access">

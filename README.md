@@ -8,6 +8,10 @@ Daymark is a personal goal tracker that turns a long-term plan into small steps.
 
 ![The Daymark landscape with a winding trail through lavender hills](./docs/ridge.svg)
 
+## Switch between light and dark mode
+
+Choose the moon beside your account to switch to dark mode, or the sun to return to light mode. The same control is on the sign-in screen. Daymark follows your device’s appearance until you choose a mode. Your choice is saved in that browser and shared across its Daymark tabs.
+
 ## Track your first goal
 
 1. Select **Sign in with Google** and choose the account authorized for this tracker.

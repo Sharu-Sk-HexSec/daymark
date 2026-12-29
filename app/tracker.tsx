@@ -1,4 +1,5 @@
 "use client";
+import {ThemeToggle} from "./theme";
 import {useState,useEffect} from "react";
 import {MountainSnow,CloudCheck,Cloud,CloudOff,Plus,Check,Flame,Archive,CalendarDays,CircleCheck,CloudCog,RotateCcw,LoaderCircle,ChevronLeft,ChevronRight,Trophy} from "lucide-react";
 import {type Storage,explain} from "../lib/connection";
@@ -72,8 +73,11 @@ export default function Tracker({storage}:{storage:Storage}){
  return <><header><div className="wrap top">
  <button className="brand flex" aria-label="Daymark home" onClick={()=>nav("Overview")}><span><MountainSnow/></span>Daymark</button>
  <nav aria-label="Main">{tabs.map(t=><button key={t} className={view===t?"selected":""} aria-current={view===t?'page':undefined} onClick={()=>nav(t)}>{t}</button>)}</nav>
+ <div className="header-actions flex">
+ <ThemeToggle/>
  <button type="button" className="account flex" aria-label={"Cloud and account · "+stateLabel} onClick={()=>show(true)} disabled={busy}>
  {phase==="ready"?<CloudCheck/>:phase==="offline"||phase==="error"?<CloudOff/>:<Cloud/>}<span className="small">{stateLabel}</span><b>{initials}</b></button>
+ </div>
  </div></header>
  <main className="wrap">
  <div className="spread greeting"><div><div className="small date">{time?<><span className="wide">{pretty(time,true)}</span><span className="narrow">{pretty(time)}</span></>:" "}</div><h1>{view==="Overview"?(names.length?"Hello, "+names[0]:"Overview"):view}</h1></div>

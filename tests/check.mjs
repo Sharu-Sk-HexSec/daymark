@@ -1,3 +1,4 @@
+import {runInNewContext} from "node:vm";
 import assert from "node:assert/strict";
 import {mkdirSync,readFileSync,writeFileSync,existsSync,readdirSync} from "node:fs";
 import ts from "typescript";
@@ -32,3 +33,26 @@ assert(existsSync("docs/ridge.svg"));
 assert(!existsSync("docs/voice"));
 assert.doesNotMatch(scripts,/AudioContext|speechSynthesis|Preview voice|Enable voice|voice\/worker/);
 console.log("PASS project-relative assets, Firebase popup name, application identity and standalone hosting checks.");
+
+// The first paint must respect a saved mode even before React or Firebase loads.
+const bootstrap=page.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+assert(bootstrap&&page.indexOf(bootstrap)<page.indexOf('type="module"'));
+for(const [stored,systemDark,expected] of [
+ ["dark",false,"dark"],["light",true,"light"],[null,true,"dark"],
+ [null,false,"light"],["invalid",true,"dark"],["blocked",false,"light"],["blocked",true,"dark"]
+]){
+ const meta={content:"#6F4E37"},root={dataset:{}};
+ runInNewContext(bootstrap,{
+  localStorage:{getItem(key){
+   if(stored==="blocked")throw Error("No site storage");
+   return key==="daymark.theme"?stored:null;
+  }},
+  matchMedia:query=>({matches:systemDark&&query==="(prefers-color-scheme: dark)"}),
+  document:{documentElement:root,querySelector:()=>meta}
+ });
+ assert.equal(root.dataset.theme,expected);
+ assert.equal(meta.content,expected==="dark"?"#1c191f":"#6F4E37");
+}
+assert(existsSync("docs/ridge-night.svg"));
+assert.match(scripts,/\.\.\/ridge-night\.svg/);
+console.log("PASS saved light and dark modes, device preference, unavailable storage and night artwork.");
