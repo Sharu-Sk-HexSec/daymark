@@ -6,7 +6,31 @@ export const TimerSchema=z.object({
  seconds:z.number().int().min(1).max(86400).optional()
 });
 export type StepTimer=z.infer<typeof TimerSchema>;
-export const StepSchema=z.object({id:z.string().uuid(),title:z.string().trim().min(1).max(180),done:z.string().datetime().nullable(),timer:TimerSchema.optional()});
+// Accept a pasted domain or an explicit web URL. Store a canonical absolute URL.
+export function studyUrl(raw:string){
+ const text=raw.trim();
+ if(!text||text.length>2048||/[\s\\\u0000-\u001f\u007f]/.test(text))return;
+ const explicit=/^https?:\/\/[^/]/i.test(text);
+ if(!explicit&&(/^[a-z][\w+.-]*:/i.test(text)||text.startsWith("/")))return;
+ try{
+  const url=new URL(explicit?text:"https://"+text);
+  if(!["https:","http:"].includes(url.protocol)||url.username||url.password)return;
+  if(!url.hostname.includes(".")||url.hostname.split(".").some(part=>!part||part.startsWith("-")||part.endsWith("-")))return;
+  if(url.href.length<=2048)return url.href;
+ }catch{/* Incomplete or malformed address. */}
+}
+export const linkHint="Enter a website like example.com/course or a full HTTP or HTTPS link without login details.";
+const StudySchema=z.object({
+ platform:z.string().trim().max(80).optional(),
+ url:z.string().transform((value,ctx)=>{
+  const url=studyUrl(value);
+  if(url)return url;
+  ctx.addIssue({code:z.ZodIssueCode.custom,message:linkHint});
+  return z.NEVER;
+ })
+});
+export type Study=z.infer<typeof StudySchema>;
+export const StepSchema=z.object({id:z.string().uuid(),title:z.string().trim().min(1).max(180),done:z.string().datetime().nullable(),timer:TimerSchema.optional(),study:StudySchema.optional()});
 export const GoalSchema=z.object({
  id:z.string().uuid(), title:z.string().trim().min(1).max(100),category:z.enum(categories),
  notes:z.string().max(2000),due:z.union([date,z.literal("")]),archived:z.boolean(),

@@ -25,12 +25,14 @@ try{
  await assert.rejects(deleteDoc(link(db)),{code:"permission-denied"});
  console.log("PASS calendar link persists across devices, denies other accounts, extra fields and rewrites.");
  const g=goalDraft();g.title="Test goal";g.steps[0].title="Check off a step";
+ g.steps[0].study={url:"https://learn.example.com/chapter?number=2",platform:"Study site"};
  const timed=withTimers(g,{[g.steps[0].id]:{message:"Time to focus.",seconds:120}});
  const saved=await one.save(timed);assert.equal(saved.rev,1);
  const [copy]=await two.list();assert.deepEqual(copy,saved);assert.deepEqual(copy.steps[0].timer,timed.steps[0].timer);
  const watched=new Promise((res,rej)=>{const end=one.subscribe(list=>{if(list[0]?.rev===2){end();res(list[0])}},rej)});
  copy.steps[0].done=new Date().toISOString();
  const complete=await two.save(withTimers(copy));assert.equal(complete.steps[0].timer,undefined);
+ assert.deepEqual(complete.steps[0].study,g.steps[0].study);
  assert.deepEqual(await watched,complete);assert.equal(progress(complete.steps).pct,100);
  await assert.rejects(one.save(saved),/changed on another device/);
  assert.equal(merge([complete],[saved])[0].rev,2);
@@ -39,6 +41,16 @@ try{
  await assert.rejects(deleteDoc(doc(db,"daymark","alice","goals",g.id)),{code:'permission-denied'});
  const arch=await one.save({...complete,archived:true});assert.equal((await two.list())[0].archived,true);
  await two.save({...arch,archived:false});assert.equal((await one.list())[0].archived,false);
+ const again=(await two.list())[0];
+ assert.deepEqual(again.steps[0].study,g.steps[0].study);
+ again.steps[0].study={url:"https://second.example.com/"};
+ await two.save(again);
+ const edited=(await one.list())[0];
+ assert.deepEqual(edited.steps[0].study,again.steps[0].study);
+ delete edited.steps[0].study;
+ await one.save(edited);
+ assert.equal((await two.list())[0].steps[0].study,undefined);
+ console.log("PASS saved study link, timer, completion, archive, cross-device edit and removal.");
  assert.equal(isoDay(weekDates(new Date(2027,0,1))[0]),"2026-12-28");
  console.log("PASS cross-client timer sync and removal, create/read, listener, completion, stale conflict, merge, account isolation, anonymous denial, delete denial, archive & restore, week boundary.");
 }finally{await Promise.all(all.map(async ([app,db])=>{await terminate(db);await deleteApp(app)}))}

@@ -5,7 +5,8 @@ import {GoalSchema,categories,progress,dayCount,isoDay,weekDates,type Goal,type 
 import {type Storage} from '../lib/connection';
 import {TimerButton,TimerForm} from "./timers";
 import {timersFor,withTimers,type Plan} from "../lib/timers";
-import {StepPdfs,type Library} from "./pdfs";
+import type {Library} from "./pdfs";
+import {StudyLink,StepResources} from "./resources";
 import type {StudyPdf} from "../lib/pdfs";
 export const icons={Study:BookOpen,Education:GraduationCap,Career:BriefcaseBusiness,Personal:Target,Health:Heart,Money:Wallet,Travel:Plane,Project:Laptop}
 export const pretty=(d:Date,long=false)=>d.toLocaleDateString('en-GB',{day:'numeric',month:long?'long':'short',year:'numeric',...(long?{weekday:'long'}:{})})
@@ -38,7 +39,8 @@ export function GoalCard({goal,open,now,busy,onTimer}:{goal:Goal;open:()=>void;n
  const featured=timers.find(({timer})=>Date.parse(timer.endsAt)>Date.now())??timers.at(-1);
  const step=goal.archived?undefined:featured?.step??goal.steps.find(s=>!s.done);
  return <div className="panel goal-shell"><button className="gcard" onClick={open}><span className="spread"><span className={'tile '+goal.category}><I/></span><Ellipsis size={20}/></span><span className="gname">{goal.title}</span><span className="flex small"><CalendarDays size={16}/>{due}{goal.due&&!goal.steps.every(s=>s.done)&&<span className="days">{days===0?'Today':countLabel(Math.abs(days),'day')+(days>0?' left':' late')}</span>}</span><Meter steps={goal.steps}/></button>
- {step&&<div className="card-clock"><span className="small" title={step.title}>{step.title}</span><TimerButton step={step} onClick={()=>onTimer(step)} disabled={busy}/></div>}
+ {step&&<div className="card-clock"><div className="card-step"><span className="small" title={step.title}>{step.title}</span>
+ {step.study&&<StudyLink study={step.study}/>}</div><TimerButton step={step} onClick={()=>onTimer(step)} disabled={busy}/></div>}
  </div>
 }
 export function Editor({initial,now,onSave,busy,error,onArchive,library}:{initial:Goal,now:Date,library:Library,onSave:(g:Goal,files:StudyPdf[])=>void,busy:boolean,error:string,onArchive:(g:Goal)=>void}){
@@ -54,8 +56,10 @@ export function Editor({initial,now,onSave,busy,error,onArchive,library}:{initia
  function submit(){
   if(reading)return;
   if(pending.some(f=>!goal.steps.some(s=>s.id===f.step&&s.title.trim()))){warn("Give each step with a PDF a name.");return}
+  if(goal.steps.some(s=>s.study&&!s.title.trim())){warn("Give each step with a link a name.");return}
   const valid=GoalSchema.safeParse({...goal,steps:goal.steps.filter(s=>s.title.trim()||s.done)});
   if(!valid.success){warn('Give your goal a title and add at least one step. Completed steps need a name.');return}warn("");
+  if(JSON.stringify(valid.data).length>=149900){warn("This goal is too large to save. Shorten some links or split it into two goals.");return}
   try{onSave(withTimers(valid.data,plans),pending)}catch(e){warn(e instanceof Error?e.message:"Check your step timers.")}
  }
  return <><form onSubmit={e=>{e.preventDefault();submit()}}><fieldset disabled={busy}>
@@ -70,10 +74,10 @@ export function Editor({initial,now,onSave,busy,error,onArchive,library}:{initia
  {goal.steps.length>1&&<button type="button" className="square" aria-label={"Remove step "+(i+1)} onClick={()=>{if(pending.some(f=>f.step===s.id)&&!confirm("Discard this step’s pending PDFs?"))return;
  if(s.done&&!confirm("Remove this completed step from your history?"))return;
  setPending(files=>files.filter(f=>f.step!==s.id));patch({steps:goal.steps.filter(t=>t.id!==s.id)})}}><X size={17}/></button>}</div>
- {(s.title.trim()||pending.some(f=>f.step===s.id))&&<StepPdfs library={library} goal={goal.id} step={s.id} pending={pending} update={setPending} reading={diff=>read(n=>n+diff)}/>}
+ {(s.title.trim()||s.study||pending.some(f=>f.step===s.id))&&<StepResources study={s.study} change={study=>update(s,{study})} library={library} goal={goal.id} step={s.id} pending={pending} update={setPending} reading={diff=>read(n=>n+diff)}/>}
  </div>)}</div>
  <button type="button" className="textbtn flex" disabled={goal.steps.length>=150} onClick={add}><Plus size={17}/>Add step</button>
- <span className="small pdf-note">PDFs stay in this browser only. Save the goal to keep new files. Clearing site data erases local copies.</span>
+ <span className="small pdf-note">Save the goal to sync links across devices. PDFs stay in this browser and are erased if you clear site data.</span>
  {library.error&&<p role="alert" className="warning">{library.error}</p>}
  {goal.due&&<span className="small">{dayCount(goal.due,now)<0?"Past target date":dayCount(goal.due,now)===0?"Due today":countLabel(dayCount(goal.due,now),'day')+" to go"}</span>}
  {(error||problem)&&<p role="alert" className="warning">{error||problem}</p>}

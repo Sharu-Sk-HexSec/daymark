@@ -40,6 +40,15 @@ If the step is still unfinished when time runs out, Daymark shows your message o
 
 The deadline and reminder message sync with your goal across devices.
 
+## Add a study link to a step
+
+1. In **New goal** or **Edit goal**, type a step and select **Add link** next to **Add PDF**.
+2. Paste the website or lesson URL. Add a platform name if you like. Without a name, Daymark shows the website domain.
+3. Choose **Done**, then **Save goal** or **Save changes**. Each step can have its own link.
+4. Open a study link in a new tab from the goal, **Next steps**, or **Activity**. To change it, reopen the goal and choose **Edit link** or the **Remove link** icon, then save.
+
+Links sync with your goals across devices. They stay out of Google Calendar and the public website code. Use a normal course URL without passwords, private sign-in codes or temporary access tokens.
+
 ## Keep study PDFs with a step
 
 1. Type a step and choose **Add PDF** underneath it. Select one or more PDFs.
@@ -66,7 +75,7 @@ The access token stays in memory. Reconnect after refreshing, closing the tab or
 | View | What you can do |
 | --- | --- |
 | **Overview** | Check overall progress, see this week’s activity, and complete the next step for each goal. |
-| **My goals** | Search by title, category, or notes. Filter active, completed, and archived goals. |
+| **My goals** | Search by title, category, notes, step, platform or website. Filter active, completed, and archived goals. |
 | **Calendar** | Review target dates and deadlines, add individual events or connect Google Calendar. |
 | **Activity** | Review completed steps by month, browse weeks, and check your current streak. |
 | **Account & sync** | Check the signed-in account, download a JSON backup, or sign out. |
@@ -77,7 +86,7 @@ To put a goal on hold, open it and select **Archive**. To bring it back, go to *
 
 Daymark saves each goal in Cloud Firestore. A revision check prevents an older copy on one device from overwriting newer changes on another. If you see a conflict, reopen the latest version before editing again. If you lose your connection, reconnect and retry the save.
 
-Keep downloaded backups private. They contain your goals, notes, and saved reminder messages. Never commit a backup, password, service account file, or private key to the repository.
+Keep downloaded backups private. They contain your goals, notes, study links and saved reminder messages. Never commit a backup, password, service account file, or private key to the repository.
 
 ## Development
 
@@ -92,7 +101,7 @@ npm ci
 npm run dev
 ```
 
-Build the site and test its links, Firebase configuration, step timers, IndexedDB attachments and simulated Calendar requests.
+Build the site and test its links, Firebase configuration, step timers, study links, IndexedDB attachments and simulated Calendar requests.
 
 ```sh
 npm run build

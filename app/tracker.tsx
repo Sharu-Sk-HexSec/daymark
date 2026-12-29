@@ -1,4 +1,5 @@
 "use client";
+import {StudyLink} from "./resources";
 import {ThemeToggle} from "./theme";
 import {useState,useEffect} from "react";
 import {MountainSnow,CloudCheck,Cloud,CloudOff,Plus,Check,Flame,Archive,CalendarDays,CircleCheck,CloudCog,RotateCcw,LoaderCircle,ChevronLeft,ChevronRight,Trophy} from "lucide-react";
@@ -35,7 +36,10 @@ export default function Tracker({storage}:{storage:Storage}){
  const all=visible.flatMap(g=>g.steps);
  const done=goals.flatMap(g=>g.steps.flatMap(s=>s.done?[{goal:g,step:s,when:new Date(s.done)}]:[])).sort((a,b)=>+b.when-+a.when);
  const busy=phase==="saving"||library.working;
- const shown=goals.filter(g=>status(g)===filter&&(g.title+" "+g.category+" "+g.notes).toLowerCase().includes(query.toLowerCase().trim()));
+ const term=query.trim().toLowerCase();
+ const shown=goals.filter(g=>status(g)===filter&&(!term||
+  [g.title,g.category,g.notes,...g.steps.flatMap(s=>[s.title,s.study?.platform,s.study?.url])]
+   .some(value=>value?.toLowerCase().includes(term))));
  const stateLabel={login:"Sign in",ready:"Saved",saving:"Saving…",offline:"Offline",loading:"Connecting…",error:"Retry sync"}[phase];
  function open(g:Goal){edit(g);warn("");ask(false)}
  function nav(t:Tab,f:Filter="Active"){setView(t);setFilter(f);search("");shift(0);window.scrollTo({top:0})}
@@ -92,7 +96,7 @@ export default function Tracker({storage}:{storage:Storage}){
  {!goals.length?starter:<>
  <section className="block"><div className="spread"><h2>Active goals</h2><button className="textbtn" onClick={()=>nav("My goals")}>View all</button></div>
  {active.length?cards(active.slice(0,3)):<div className="panel empty"><Trophy/><h3>No active goals</h3><button className="textbtn" onClick={()=>nav("My goals",visible.length?"Completed":"Archived")}>View {visible.length?"completed":"archived"} goals</button></div>}</section>
- {active.length>0&&<section className="block"><h2>Next steps</h2><div className="panel list">{active.map(g=>{const next=g.steps.find(s=>!s.done)!;const pdfCount=library.files.filter(f=>f.goal===g.id&&f.step===next.id).length;return <div key={g.id} className="item"><button disabled={busy} className="tick" aria-label={"Complete "+next.title} onClick={()=>void stepChange(g,next)}><Check size={14}/></button><button className="steptext" onClick={()=>open(g)}><span>{next.title}{pdfCount>0&&<small className="pdf-count">{countLabel(pdfCount,"PDF")} on this device</small>}</span><span className="small">{g.title}</span></button><TimerButton step={next} disabled={busy} onClick={()=>timeStep(g,next)}/></div>})}</div></section>}
+ {active.length>0&&<section className="block"><h2>Next steps</h2><div className="panel list">{active.map(g=>{const next=g.steps.find(s=>!s.done)!;const pdfCount=library.files.filter(f=>f.goal===g.id&&f.step===next.id).length;return <div key={g.id} className="item"><button disabled={busy} className="tick" aria-label={"Complete "+next.title} onClick={()=>void stepChange(g,next)}><Check size={14}/></button><div className="step-main"><button className="steptext" onClick={()=>open(g)}><span>{next.title}{pdfCount>0&&<small className="pdf-count">{countLabel(pdfCount,"PDF")} on this device</small>}</span><span className="small">{g.title}</span></button>{next.study&&<StudyLink study={next.study}/>}</div><TimerButton step={next} disabled={busy} onClick={()=>timeStep(g,next)}/></div>})}</div></section>}
  </>}
  </>}
  {view==="My goals"&&<><div className="filters spread"><div className="flex">{filters.map(f=><button key={f} className={filter===f?"selected":""} onClick={()=>setFilter(f)}>{f} <span>{goals.filter(g=>status(g)===f).length}</span></button>)}</div><input type="search" aria-label="Search goals" placeholder="Search goals" value={query} onChange={e=>search(e.target.value)}/></div>
@@ -101,7 +105,7 @@ export default function Tracker({storage}:{storage:Storage}){
  <div className="stats activity"><section className="panel month"><div className="spread"><h2>{thisMonth.toLocaleString('en-GB',{month:'long',year:'numeric'})}</h2><div className="flex"><button className="square" aria-label="Previous month" onClick={()=>shift(month-1)}><ChevronLeft/></button><button className="square" aria-label="Next month" disabled={!month} onClick={()=>shift(month+1)}><ChevronRight/></button></div></div>
  <div className="summary"><div><CircleCheck/><strong>{monthDone.length}</strong>Steps done</div><div><Trophy/><strong>{achievements}</strong>Goals achieved</div><div><Flame/><strong>{streak}</strong>Current streak (days)</div></div>
  </section><Week controls steps={done.map(d=>d.step)} now={now}/></div>
- <section className="block"><h2>Completed steps</h2>{monthDone.length?<div className="panel list">{monthDone.map(({goal:g,step:s,when})=><div key={g.id+s.id} className="item"><button disabled={busy} className="tick checked" onClick={()=>void stepChange(g,s)} aria-label={"Undo "+s.title}><Check size={16}/></button><button className="steptext" onClick={()=>open(g)}><span>{s.title}<small>{g.title}</small></span><span className="small">{pretty(when)}</span></button></div>)}</div>:<p className="panel empty">No steps completed this month.</p>}</section>
+ <section className="block"><h2>Completed steps</h2>{monthDone.length?<div className="panel list">{monthDone.map(({goal:g,step:s,when})=><div key={g.id+s.id} className="item"><button disabled={busy} className="tick checked" onClick={()=>void stepChange(g,s)} aria-label={"Undo "+s.title}><Check size={16}/></button><div className="step-main"><button className="steptext" onClick={()=>open(g)}><span>{s.title}<small>{g.title}</small></span><span className="small">{pretty(when)}</span></button>{s.study&&<StudyLink study={s.study}/>}</div></div>)}</div>:<p className="panel empty">No steps completed this month.</p>}</section>
  </>}
  </main>
  {timing&&<Modal title="Step timer" busy={busy} close={()=>setTiming(null)}>

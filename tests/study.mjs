@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import "fake-indexeddb/auto";
-import {goalDraft} from "../work/model.mjs";
+import {goalDraft,GoalSchema,studyUrl} from "../work/model.mjs";
 import {preparePdf,savePdfs,listPdfs,removePdf} from "../work/pdfs.mjs";
 import {agenda,googleLink,calendarClient,CalendarError} from "../work/calendar.mjs";
 const goal=goalDraft();
@@ -8,6 +8,20 @@ goal.rev=1;goal.title="Study & practice";goal.due="2028-02-29";goal.notes="Priva
 const step=goal.steps[0];
 step.title="Review questions";
 step.timer={endsAt:"2028-02-29T23:58:01.512Z",id:crypto.randomUUID(),message:"Private message"};
+// Optional links keep old goals readable and are separate from local study PDFs.
+assert.deepEqual(GoalSchema.parse(goal),goal);
+assert.equal(studyUrl("  EXAMPLE.com/lesson?id=2#chapter  "),"https://example.com/lesson?id=2#chapter");
+assert.equal(studyUrl("http://courses.example.com"),"http://courses.example.com/");
+for(const bad of ["", "invalid", "not a domain", "javascript:alert(1)", "data:text/html,test", "mailto:a@example.com", "file:///tmp/x", "//example.com", "ftp://example.com", "https://user:password@example.com", "https:///example.com", "example..com", "example.com/"+"a".repeat(2050)]){
+ assert.equal(studyUrl(bad),undefined);
+ assert(!GoalSchema.safeParse({...goal,steps:[{...step,study:{url:bad}}]}).success);
+}
+step.study={platform:"Study platform",url:"https://lessons.example.com/course?unit=4#read"};
+const multi=GoalSchema.parse({...goal,steps:[step,{...step,id:crypto.randomUUID(),study:{url:"other.example.com"}}]});
+assert.equal(multi.steps[1].study.url,"https://other.example.com/");
+assert.deepEqual(multi.steps[0].study,step.study);
+assert.deepEqual(GoalSchema.parse(JSON.parse(JSON.stringify(multi))),multi);
+console.log("PASS optional study links, independent websites, valid domains, unsafe URLs and old steps.");
 const make=(name,text="%PDF-1.7\n%%EOF")=>preparePdf("alice",goal.id,step.id,new File([text],name));
 await assert.rejects(make("bad.pdf","html"));
 await assert.rejects(make("no.txt"));
@@ -32,7 +46,7 @@ const link=new URL(googleLink("alice+work@example.com",timed));
 assert.equal(link.searchParams.get("authuser"),"alice+work@example.com");
 assert.equal(link.searchParams.get("dates"),"20280229T235801Z/20280301T001301Z");
 assert.equal(new URL(googleLink("alice@example.com",day)).searchParams.get("dates"),"20280229/20280301");
-assert.doesNotMatch(JSON.stringify([day,timed,link.href]),/Private|folder test|PDF-/);
+assert.doesNotMatch(JSON.stringify([day,timed,link.href]),/Private|folder test|PDF-|lessons.example.com|Study platform/);
 const original=globalThis.fetch;
 const controller=new AbortController();
 const api=calendarClient("demo",controller.signal);
@@ -52,7 +66,7 @@ try{
    return Response.json({items:[...items.values()].slice(1)});
   }
   writes.push(opts.method);
-  assert.doesNotMatch(JSON.stringify(body),/Private|folder test|PDF-/);
+  assert.doesNotMatch(JSON.stringify(body),/Private|folder test|PDF-|lessons.example.com|Study platform/);
   const key=opts.method==="POST"?body.id:endpoint.pathname.split("/").at(-1);
   if(opts.method==="POST"){assert(!items.has(key));assert.match(key,/^[0-9a-v]{5,1024}$/)}
   else assert.equal(opts.headers["If-Match"],items.get(key).etag);
